@@ -499,13 +499,14 @@
             frictionVelocity: 0,
             lastY: null,
             isPlaying: false,
+            frictionLoopStarted: false,
 
             init() {
                 this.cacheDOM();
                 this.bindGlobalEvents();
-                this.initFrictionOven();
                 this.renderCategory('home', '主廚為您推薦的頂級好雞');
                 this.initLiquidBg();
+                this.initFrictionOven();
 
                 const enterBtn = document.getElementById('btn-enter-site');
                 if(enterBtn) enterBtn.onclick = () => this.enterSite();
@@ -764,6 +765,17 @@
 
             initFrictionOven() {
                 const zone = document.getElementById('friction-zone');
+                if(!zone) {
+                    if(!this.frictionLoopStarted) {
+                        this.frictionLoopStarted = true;
+                        requestAnimationFrame(() => this.initFrictionOven());
+                    }
+                    return;
+                }
+
+                if(zone.dataset.bound === 'true') return;
+                zone.dataset.bound = 'true';
+
                 const getClientY = (e) => e.touches ? e.touches[0].clientY : e.clientY;
                 
                 const handleMove = (e) => {
@@ -785,8 +797,14 @@
                 zone.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(e); }, {passive: false});
                 zone.addEventListener('touchend', handleEnd);
 
+                if(this.frictionLoopStarted) return;
+                this.frictionLoopStarted = true;
+
                 const loop = () => {
                     if(!document.getElementById('upload-modal').classList.contains('active')) { requestAnimationFrame(loop); return; }
+                    const activeZone = document.getElementById('friction-zone');
+                    if(!activeZone) { requestAnimationFrame(loop); return; }
+
                     if(!this.isScanning) {
                         this.ovenTemp += this.frictionVelocity;
                         this.frictionVelocity *= 0.85; 
@@ -797,6 +815,7 @@
                         document.getElementById('temp-display').innerText = Math.floor(this.ovenTemp) + '°C';
                         
                         const text = document.getElementById('friction-text');
+                        if(!text) { requestAnimationFrame(loop); return; }
                         if(this.ovenTemp > 30 && this.ovenTemp <= 70) text.innerText = "啊... 溫度正剛好！繼續擦！🥵";
                         if(this.ovenTemp > 70) text.innerText = "要... 要烤焦了！太激烈了！🔥";
 
